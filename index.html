@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>Равито</title>
+</head>
+<body>
+    <header>
+        <section class="header-section">
+            <div class="logo">
+                <img src="img\free-png.ru-480-340x340.png" alt="logo">
+                <h1>Ravito</h1>
+            </div>
+            <div class="search">
+                <input type="text" placeholder="Поиск">
+                <button>Найти</button>
+            </div>
+            <div class="auth">
+                <a href="#" class="auth-link">Вход и регистрация</a>
+            </div>
+        </section>
+    </header>
+    
+    <button class="add">Добавить объявление</button>
+    
+    <section class="categories-section">
+        <div class="block">Авто</div>
+        <div class="block">Услуги</div>
+        <div class="block">Недвижимость</div>
+        <div class="block">Работа</div>
+        <div class="block">Для дома и дачи</div>
+        <div class="block">Электроника</div>
+        <div class="block">Запчасти</div>
+        <div class="block">Хобби и отдых</div>
+        <div class="block">Одежда, обувь, аксессуары</div>
+        <div class="block">Жилье и путеществия</div>
+    </section>
+    
+    <section class="map-section">
+        <div class="map-container">
+            <div id="ad-map" style="width: 100%; height: 400px; border-radius: 20px;"></div>
+        </div>
+    </section>
+
+    <div id="ad-form-modal" style="display: none;">
+        <div class="form-popup">
+            <h3>Добавить объявление</h3>
+            <input type="text" id="ad-title" placeholder="Название">
+            <input type="text" id="ad-price" placeholder="Цена">
+            <input type="text" id="ad-desc" placeholder="Описание">
+            
+            <select id="ad-category">
+                <option value="">Выберите категорию</option>
+                <option value="Авто">Авто</option>
+                <option value="Услуги">Услуги</option>
+                <option value="Недвижимость">Недвижимость</option>
+                <option value="Работа">Работа</option>
+                <option value="Для дома и дачи">Для дома и дачи</option>
+                <option value="Электроника">Электроника</option>
+                <option value="Запчасти">Запчасти</option>
+                <option value="Хобби и отдых">Хобби и отдых</option>
+                <option value="Одежда, обувь, аксессуары">Одежда, обувь, аксессуары</option>
+                <option value="Жилье и путеществия">Жилье и путешествия</option>
+            </select>
+            
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="ad-address" placeholder="Введите адрес" style="flex: 2;">
+                <button id="select-on-map" style="flex: 1;">Выбрать на карте</button>
+            </div>
+            
+            <input type="text" id="ad-coords" placeholder="Либо координаты" readonly style="background: #f5f5f5;">
+            
+            <button id="submit-ad">Добавить объявление</button>
+            <button id="close-form">Закрыть</button>
+        </div>
+    </div>
+
+    <div id="map-modal" style="display: none;">
+        <div class="map-popup">
+            <h3>Кликните на карте, чтобы выбрать место</h3>
+            <div id="choose-map" style="height: 400px; width: 100%; border-radius: 10px;"></div>
+            <button id="confirm-location">Подтвердить</button>
+            <button id="cancel-map">Отмена</button>
+        </div>
+    </div>
+
+    <div id="notification" style="display: none;">Объявление добавлено!</div>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        var map = L.map('ad-map').setView([55.7515, 37.6175], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        
+        var chooseMap, tempMarker;
+        var selectedLat = null;
+        var selectedLng = null;
+        
+        var allAds = [];
+        
+        document.querySelector('.add').onclick = function() {
+            document.getElementById('ad-form-modal').style.display = 'flex';
+        }
+        
+        document.getElementById('close-form').onclick = function() {
+            document.getElementById('ad-form-modal').style.display = 'none';
+            clearForm();
+        }
+        
+        document.getElementById('select-on-map').onclick = function() {
+            document.getElementById('map-modal').style.display = 'flex';
+            
+            if (!chooseMap) {
+                chooseMap = L.map('choose-map').setView([55.7515, 37.6175], 10);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png').addTo(chooseMap);
+                
+                chooseMap.on('click', function(e) {
+                    if (tempMarker) chooseMap.removeLayer(tempMarker);
+                    tempMarker = L.marker([e.latlng.lat, e.latlng.lng]).addTo(chooseMap);
+                    selectedLat = e.latlng.lat;
+                    selectedLng = e.latlng.lng;
+                });
+            }
+        }
+        
+        document.getElementById('confirm-location').onclick = function() {
+            if (selectedLat && selectedLng) {
+                document.getElementById('ad-coords').value = selectedLat.toFixed(5) + ', ' + selectedLng.toFixed(5);
+                document.getElementById('ad-address').value = '';
+                document.getElementById('map-modal').style.display = 'none';
+            } else {
+                showMessage('Кликните на карте');
+            }
+        }
+        
+        document.getElementById('cancel-map').onclick = function() {
+            document.getElementById('map-modal').style.display = 'none';
+            if (tempMarker) chooseMap.removeLayer(tempMarker);
+            selectedLat = null;
+            selectedLng = null;
+        }
+        
+        document.getElementById('submit-ad').onclick = function() {
+            var title = document.getElementById('ad-title').value;
+            var price = document.getElementById('ad-price').value;
+            var desc = document.getElementById('ad-desc').value;
+            var address = document.getElementById('ad-address').value;
+            var coords = document.getElementById('ad-coords').value;
+            var category = document.getElementById('ad-category').value;
+            
+            if (!title || !price || !desc || !category) {
+                showMessage('Заполните всё!');
+                return;
+            }
+            
+            if (address) {
+                fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(address) + '&limit=1')
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.length > 0) {
+                            saveAd(data[0].lat, data[0].lon, title, price, desc, category);
+                        } else {
+                            showMessage('Адрес не найден');
+                        }
+                    });
+            } else if (coords) {
+                var parts = coords.split(',');
+                saveAd(parts[0], parts[1], title, price, desc, category);
+            } else {
+                showMessage('Введите адрес или выберите место');
+            }
+        }
+        
+        function saveAd(lat, lng, title, price, desc, category) {
+            var ad = {
+                lat: parseFloat(lat),
+                lng: parseFloat(lng),
+                title: title,
+                price: price,
+                desc: desc,
+                category: category
+            };
+            allAds.push(ad);
+            showAdOnMap(ad);
+            clearForm();
+            document.getElementById('ad-form-modal').style.display = 'none';
+            showMessage('Добавлено!');
+        }
+        
+        function showAdOnMap(ad) {
+            var marker = L.marker([ad.lat, ad.lng]).addTo(map);
+            marker.bindPopup(ad.title + '<br>' + ad.price + '<br>' + ad.desc + '<br><b>' + ad.category + '</b>');
+            marker.adData = ad;
+        }
+        
+        function filterByCategory(category) {
+            map.eachLayer(function(layer) {
+                if (layer instanceof L.Marker) {
+                    map.removeLayer(layer);
+                }
+            });
+            
+            for (var i = 0; i < allAds.length; i++) {
+                if (allAds[i].category == category || category == 'Все') {
+                    showAdOnMap(allAds[i]);
+                }
+            }
+        }
+        
+    var blocks = document.querySelectorAll('.block');
+    for (var i = 0; i < blocks.length; i++) {
+        locks[i].onclick = function() {
+            var cat = this.innerText;
+            filterByCategory(cat);
+        };
+    }
+        
+        function showMessage(msg) {
+            var notif = document.getElementById('notification');
+            notif.textContent = msg;
+            notif.style.display = 'block';
+            setTimeout(function() {
+                notif.style.display = 'none';
+            }, 1500);
+        }
+        
+        function clearForm() {
+            document.getElementById('ad-title').value = '';
+            document.getElementById('ad-price').value = '';
+            document.getElementById('ad-desc').value = '';
+            document.getElementById('ad-address').value = '';
+            document.getElementById('ad-coords').value = '';
+            document.getElementById('ad-category').value = '';
+            selectedLat = null;
+            selectedLng = null;
+            if (tempMarker) chooseMap.removeLayer(tempMarker);
+        }
+    </script>
+</body>
+</html>
